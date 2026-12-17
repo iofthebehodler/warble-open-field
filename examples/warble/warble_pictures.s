@@ -9,7 +9,7 @@
 .global op1f_art_warble
 .type op1f_art_warble, STT_OBJECT
 op1f_art_warble:
-    .long 0x31545241, 1, 1035, 17
+    .long 0x31545241, 1, 1280, 20
     .ascii "warble"
     .fill 10, 1, 0
 .global op1f_art_warble_path
@@ -18,5 +18,5 @@ op1f_art_warble_path:
     .fill 48, 1, 0
     .ascii "warble.svg"
     .fill 14, 1, 0
-    .long 0, 1035, 0xd46357dc    /* examples/warble/warble.svg */
+    .long 0, 1280, 0xce75a219    /* examples/warble/warble.svg */
 .size op1f_art_warble, .-op1f_art_warble

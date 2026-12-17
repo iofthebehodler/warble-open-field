@@ -12,6 +12,8 @@ extern "C" void op1f_paint_line(void*,int,int,int,int,int,unsigned){}
 extern "C" int op1f_text_set(void*,const char*,const char*,int,unsigned){return 1;}
 extern "C" int op1f_value_get(const Op1fCard*,unsigned,unsigned,const char*,char*,unsigned){return OP1F_NO_FILE;}
 extern "C" int op1f_value_set(const Op1fCard*,unsigned,unsigned,const char*,const char*){return 0;}
+extern "C" void* op1f_node(void*,const char*){return nullptr;}
+extern "C" void op1f_show(void*,int){}
 static State s;
 static u32 seed=0x34567890;
 static u32 random(){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;}
@@ -24,11 +26,11 @@ int main(){
     for(unsigned j=0;j<24000;++j){
         // Constant controls, automation, extremes, zero mix and zero modulation,
         // stereo transitions; reinitialize midway to verify coefficient reset.
-        if(j==4000){v[0]=300;v[1]=0;v[2]=100;put_extra(0,0,1);put_extra(0,2,1);}
+        if(j==4000){v[0]=300;v[2]=0;v[1]=100;put_extra(0,0,1);put_extra(0,2,1);}
         if(j==8000){v[3]=0;}
-        if(j==10000){v[0]=0;v[2]=0;v[3]=100;put_extra(0,3,0);}
+        if(j==10000){v[0]=0;v[1]=0;v[3]=100;put_extra(0,3,0);}
         if(j>=12000&&j<20000&&(j%7)==0){
-            v[0]=random()%301;v[1]=random()%101;v[2]=random()%101;v[3]=random()%101;
+            v[0]=random()%301;v[2]=random()%101;v[1]=random()%101;v[3]=random()%101;
             put_extra(0,0,1+random()%60);put_extra(0,1,random()%101);
             put_extra(0,2,1+random()%40);put_extra(0,3,random()%101);
         }

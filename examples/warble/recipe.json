@@ -1,7 +1,7 @@
 {
   "about": "Cassette-style pitch warble with variable depth, rate, drift and flutter, and a combined live scope.",
   "name": "warble",
-  "version": 17,
+  "version": 20,
   "interface": 1,
   "build": "build_warble",
   "sources": [
@@ -46,13 +46,13 @@
             "start": 150
           },
           {
-            "name": "drift",
+            "name": "flutter",
             "low": 0,
             "high": 100,
             "start": 50
           },
           {
-            "name": "flutter",
+            "name": "drift",
             "low": 0,
             "high": 100,
             "start": 50

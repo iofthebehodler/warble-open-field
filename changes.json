@@ -1,6 +1,29 @@
 {
   "changes": [
     {
+      "version": 20,
+      "date": "2026-12-17",
+      "items": [
+        "FX ON / FX OFF notification now uses the native OP-1 Field font.",
+        "Updated documentation and device screenshots for the new encoder layout."
+      ]
+    },
+    {
+      "version": 19,
+      "date": "2026-12-17",
+      "items": [
+        "Added a brief FX ON / FX OFF notification when the effect is toggled."
+      ]
+    },
+    {
+      "version": 18,
+      "date": "2026-12-17",
+      "items": [
+        "Swapped the FLUTTER / FLUT RATE and DRIFT / SURGE encoder pairs; DSP and Shift persistence unchanged.",
+        "Check native saved settings and LFO assignments from older versions."
+      ]
+    },
+    {
       "version": 17,
       "date": "2026-12-16",
       "items": [

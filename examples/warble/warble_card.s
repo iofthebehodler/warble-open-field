@@ -24,7 +24,7 @@ op1f_card_warble_level:
 .global op1f_card_warble
 .type op1f_card_warble, STT_OBJECT
 op1f_card_warble:
-    .long 0x44524143, 64, 10, 17
+    .long 0x44524143, 64, 10, 20
     .ascii "warble"
     .fill 10, 1, 0
     .long wf_frame
@@ -63,13 +63,13 @@ op1f_card_warble_ask_0:
     .long 0
     .long 300
     .long 150
-    .ascii "drift"
-    .fill 11, 1, 0
+    .ascii "flutter"
+    .fill 9, 1, 0
     .long 0
     .long 100
     .long 50
-    .ascii "flutter"
-    .fill 9, 1, 0
+    .ascii "drift"
+    .fill 11, 1, 0
     .long 0
     .long 100
     .long 50

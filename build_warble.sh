@@ -24,7 +24,7 @@ reject(){ echo "Unexpected pack dependencies; do not install." >&2; exit 1; }
 for symbol in ${want_line#wants:}; do
   symbol="${symbol%,}"
   case "$symbol" in
-    op1f_level_10|op1f_level_7|op1f_value_get|op1f_value_set|op1f_paint_line|op1f_param_heard|op1f_picture|op1f_page_stand_in|op1f_text_set|op1f_mask|op1f_unmask) ;;
+    op1f_level_10|op1f_level_7|op1f_value_get|op1f_value_set|op1f_paint_line|op1f_node|op1f_show|op1f_param_heard|op1f_picture|op1f_page_stand_in|op1f_text_set|op1f_mask|op1f_unmask) ;;
     *) echo "Unexpected symbol: $symbol" >&2; reject ;;
   esac
 done

@@ -8,4 +8,9 @@
 <g id="v2"><path fill="none" stroke="#a2a4a6" stroke-width="2.0" stroke-linecap="square" d="M300,45V25"/></g>
 <g id="l3"><path fill="none" stroke="#d14d43" stroke-width="1.2" stroke-linecap="square" d="M420,14V4"/></g>
 <g id="v3"><path fill="none" stroke="#d14d43" stroke-width="2.0" stroke-linecap="square" d="M420,45V25"/></g>
+<g id="fx_notice">
+  <path fill="#94979a" d="M156,89H324V135H156z"/>
+  <path fill="#141414" d="M157,90H323V134H157z"/>
+  <g id="fx_status"><path fill="none" stroke="#e6e6e6" stroke-width="2.0" stroke-linecap="square" d="M240,122V102"/></g>
+</g>
 </svg>

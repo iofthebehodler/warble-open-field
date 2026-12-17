@@ -2,13 +2,13 @@
 // Minimal host-only stand-in for the API used by this pack. Target builds use the real SDK.
 #define OP1F_NAMED(x)
 #define OP1F_COLOUR(r,g,b) (((unsigned)(r)<<16)|((unsigned)(g)<<8)|(unsigned)(b))
-enum {OP1F_SHOWN_UP=1, OP1F_SHOWN_OFF=2};
+enum {OP1F_SHOWN_UP=1, OP1F_SHOWN_OFF=2, OP1F_SHOWN_COVERED=4};
 struct Op1fCard {};
 struct Op1fFrame {unsigned bytes, frame, ms, mode, screen, shift, popup; const Op1fCard* page; unsigned disk; void* canvas;};
 struct Op1fEffectBlock { unsigned bytes, place, frames; int* left; int* right; const int* values; unsigned on,fresh,period,playing; void* state; };
 extern "C" void op1f_paint_line(void*,int,int,int,int,int,unsigned);
-extern "C" void op1f_paint_box(void*,int,int,int,int,unsigned);
-extern "C" int op1f_paint_text(void*,int,int,const char*,unsigned,int);
+extern "C" void* op1f_node(void*,const char*);
+extern "C" void op1f_show(void*,int);
 extern "C" int op1f_param_heard(const Op1fCard*,unsigned,unsigned,unsigned,int*);
 enum {OP1F_TURN=4,OP1F_CENTRE=1};
 struct Op1fInput {unsigned bytes,what,key;int turn;unsigned mode,screen,shift,mine;const unsigned* record;unsigned thread;};

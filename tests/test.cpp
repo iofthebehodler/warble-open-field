@@ -31,7 +31,10 @@ extern "C" int op1f_value_set(const Op1fCard*,unsigned where,unsigned which,cons
     strcpy(storage[storage_place(where,which)],in);return 0;
 }
 static FILE* svg=nullptr;
-static unsigned lines,texts;
+static unsigned lines,texts,notice_boxes,notice_texts;
+static char notice_message[16];
+static bool native_notice_visible;
+static unsigned notice_updates;
 static bool shift_preview;
 static char saved_text[2][4][16];
 extern "C" int op1f_param_heard(const Op1fCard*,unsigned,unsigned,unsigned i,int* out){*out=values[i];return 0;}
@@ -43,11 +46,18 @@ extern "C" void op1f_paint_line(void*,int x,int y,int x1,int y1,int w,unsigned c
     ++lines;assert(x>=0&&x1>=0&&x<480&&x1<480&&y>=54&&y1>=54&&y<224&&y1<224);
     if(svg)fprintf(svg,"<line x1='%d' y1='%d' x2='%d' y2='%d' stroke='#%06x' stroke-width='%d' stroke-linecap='round'/>\n",x,y,x1,y1,c,w);
 }
+extern "C" void* op1f_node(void* d,const char* id){assert(d==(void*)1&&!strcmp(id,"fx_notice"));return (void*)2;}
+extern "C" void op1f_show(void* node,int visible){assert(node==(void*)2);native_notice_visible=visible!=0;}
 extern "C" int op1f_text_set(void*,const char* id,const char* txt,int width,unsigned align){
+    if(!strcmp(id,"fx_status")){
+        ++notice_updates;assert(width==150&&align==OP1F_CENTRE);
+        assert(!strcmp(txt,"FX OFF")||!strcmp(txt,"FX ON"));
+        strcpy(notice_message,txt);return 1;
+    }
     ++texts;assert(width==110&&align==OP1F_CENTRE);
     int i=id[1]-'0';assert(i>=0&&i<4);
-    const char* main_labels[4]={"wow","drift","flutter","mix"};
-    const char* shift_labels[4]={"wow rate","surge","flut rate","stereo"};
+    const char* main_labels[4]={"wow","flutter","drift","mix"};
+    const char* shift_labels[4]={"wow rate","flut rate","surge","stereo"};
     if(id[0]=='l')assert(!strcmp(txt,(shift_preview?shift_labels:main_labels)[i]));
     int row=id[0]=='l'?0:1;assert(strlen(txt)<16);strcpy(saved_text[row][i],txt);
     return 1;
@@ -56,7 +66,11 @@ static void draw(const char* path,unsigned ms,bool shift){
     svg=fopen(path,"w");assert(svg);
     fprintf(svg,"<svg xmlns='http://www.w3.org/2000/svg' width='480' height='224' viewBox='0 0 480 224'><rect width='480' height='224' fill='black'/>\n");
     Op1fFrame f={};f.bytes=40;f.page=&op1f_card_warble;f.canvas=(void*)1;f.ms=ms;f.shift=shift;
-    shift_preview=shift;lines=texts=0;wf_frame(&f);assert(texts<=8);assert(lines==0||lines==255||lines==510);
+    shift_preview=shift;lines=texts=notice_boxes=notice_texts=0;wf_frame(&f);assert(texts<=8);assert(lines<=510);
+    if(native_notice_visible){
+        notice_boxes=2;notice_texts=1;
+        fprintf(svg,"<rect x='156' y='89' width='168' height='46' fill='#94979a'/>\n<rect x='157' y='90' width='166' height='44' fill='#141414'/>\n<text x='240' y='122' text-anchor='middle' fill='#e6e6e6' font-family='sans-serif' font-size='20'>%s</text>\n",notice_message);
+    }
     const unsigned colors[4]={0x5890bc,0xbe9150,0xa2a4a6,0xd14d43};
     for(int i=0;i<4;++i)for(int row=0;row<2;++row){
         assert(saved_text[row][i][0]);
@@ -74,7 +88,7 @@ static void run(unsigned place,unsigned block,bool fresh,bool mono){
     assert(state.last_delay>=Q&&state.last_delay<(N-2)*Q);
     assert(state.last_right>=Q&&state.last_right<(N-2)*Q);
 }
-static void set(int a,int b,int c,int d){values[0]=a;values[1]=b;values[2]=c;values[3]=d;}
+static void set(int a,int b,int c,int d){values[0]=a;values[1]=c;values[2]=b;values[3]=d;}
 static int peak(){
     int max=0;unsigned count=std::min((unsigned)scope.count,256u);
     for(unsigned i=0;i<count;++i)max=std::max(max,abs(scope.pitch[(scope.count-1-i)&511]));
@@ -101,13 +115,13 @@ int main(){
     assert(scope.count>256&&peak()>250);
     draw("preview-default.svg",3800,false);for(int i=0;i<4;++i)assert(!strcmp(saved_text[1][i],"50%"));
     draw("preview-shift.svg",3820,true);assert(texts==8);
-    assert(!strcmp(saved_text[1][0],"2.0 HZ")&&!strcmp(saved_text[1][1],"50%")&&!strcmp(saved_text[1][2],"30 HZ")&&!strcmp(saved_text[1][3],"50%"));
+    assert(!strcmp(saved_text[1][0],"2.0 HZ")&&!strcmp(saved_text[1][1],"30 HZ")&&!strcmp(saved_text[1][2],"50%")&&!strcmp(saved_text[1][3],"50%"));
     draw("preview-shift-steady.svg",3821,true);assert(texts==0);
     assert(lines==510);
     // Shift input changes only the extra values; unshifted input passes through.
     Op1fInput in={40,OP1F_TURN,0,1024,0,0,1,1,0,1};
     assert(wf_input(&in)==1);draw("preview-shift-turn.svg",3840,true);assert(get_extra(0,0)==21&&values[0]==150&&texts==1);
-    in.key=2;in.turn=-32768;assert(wf_input(&in)==1);draw("preview-flut-min.svg",3860,true);assert(get_extra(0,2)==1);
+    in.key=1;in.turn=-32768;assert(wf_input(&in)==1);draw("preview-flut-min.svg",3860,true);assert(get_extra(0,2)==1);
     in.key=0;in.turn=-32768;assert(wf_input(&in)==1);draw("preview-min-rates.svg",3880,true);assert(get_extra(0,0)==1);
     in.shift=0;assert(wf_input(&in)==0);
     // Rate changes affect actual modulation frequency; measure positive zero crossings in summed telemetry.
@@ -301,8 +315,8 @@ int main(){
     for(unsigned j=0;j<4000;++j)run(0,j,j==0,true);
     assert(scope.count>256&&scope.count<=500&&peak()>650);
     draw("preview-flutter40.svg",33100,false);
-    draw("preview-flutter40-shift.svg",33101,true);assert(!strcmp(saved_text[1][2],"40 HZ"));
-    in.shift=1;in.key=2;in.turn=32768;assert(wf_input(&in)==1);
+    draw("preview-flutter40-shift.svg",33101,true);assert(!strcmp(saved_text[1][1],"40 HZ"));
+    in.shift=1;in.key=1;in.turn=32768;assert(wf_input(&in)==1);
     draw("preview-flutter40-clamp.svg",33102,true);assert(get_extra(0,2)==40);
     put_extra(0,0,1);
     // Fixed eight-block scope: no reset, zoom, or sampling change at 25 Hz.
@@ -402,6 +416,60 @@ int main(){
     old_get=get_calls;unsigned old_set=set_calls;
     for(int i=0;i<10;++i)wf_frame(&hidden);
     assert(get_calls==old_get&&set_calls==old_set);
+    // Check the new physical order with distinguishable settings.
+    wf_shown(32,OP1F_SHOWN_UP);
+    set(150,23,76,50);
+    draw("preview-new-main.svg",41000,false);
+    assert(!strcmp(saved_text[0][1],"flutter")&&!strcmp(saved_text[1][1],"76%"));
+    assert(!strcmp(saved_text[0][2],"drift")&&!strcmp(saved_text[1][2],"23%"));
+    // Load a v17 word: old stored order is deliberately preserved.
+    encode_extra(storage[32],word_a);
+    wf_changed(OP1F_KEEP_HOSTED,0,0);wf_frame(&hidden);
+    draw("preview-new-shift.svg",41001,true);
+    assert(!strcmp(saved_text[1][1],"40 HZ")&&!strcmp(saved_text[1][2],"100%"));
+    in.shift=1;in.key=1;in.turn=-1024;assert(wf_input(&in)==1);
+    draw("preview-new-shift.svg",41002,true);
+    assert(get_extra(32,2)==39&&get_extra(32,1)==100);
+    in.key=2;in.turn=-1024;assert(wf_input(&in)==1);
+    draw("preview-new-shift.svg",41003,true);
+    assert(get_extra(32,1)==99&&get_extra(32,2)==39);
+    assert(!strcmp(saved_text[1][1],"39 HZ")&&!strcmp(saved_text[1][2],"99%"));
+    assert(decode_extra(storage[32],9)==extra_word(32));
+    // Native bypass transitions depend on reported status, not key presses.
+    wf_shown(0,OP1F_SHOWN_UP);draw("preview-notice-initial.svg",42000,false);
+    assert(!notice_texts);
+    wf_shown(0,OP1F_SHOWN_UP|OP1F_SHOWN_OFF);draw("preview-notice-off.svg",42010,false);
+    assert(notice_boxes==2&&notice_texts==1&&!strcmp(notice_message,"FX OFF")&&lines==0);
+    unsigned before_updates=notice_updates;
+    draw("preview-notice-off.svg",43009,false);assert(notice_texts==1&&notice_updates==before_updates);
+    draw("preview-notice-expired.svg",43010,false);assert(notice_texts==0);
+    wf_shown(0,OP1F_SHOWN_UP);draw("preview-notice-on.svg",43011,false);
+    assert(notice_texts==1&&!strcmp(notice_message,"FX ON"));
+    // While active, graph segments cannot overdraw the SVG notice.
+    assert(crosses_notice(155,110,157,110));
+    assert(crosses_notice(320,86,322,90));
+    assert(!crosses_notice(10,110,12,110));
+    assert(!crosses_notice(170,160,172,160));
+    // A quick second toggle replaces the previous notice immediately.
+    wf_shown(0,OP1F_SHOWN_UP|OP1F_SHOWN_OFF);draw("preview-notice-off.svg",43020,false);
+    assert(notice_texts==1&&!strcmp(notice_message,"FX OFF"));
+    // Do not duplicate a native covered notice or carry messages to another wagon.
+    wf_shown(0,OP1F_SHOWN_UP|OP1F_SHOWN_OFF|OP1F_SHOWN_COVERED);
+    draw("preview-notice-covered.svg",43021,false);assert(!notice_texts);
+    wf_shown(95,OP1F_SHOWN_UP);draw("preview-notice-new-place.svg",43022,false);assert(!notice_texts);
+    wf_shown(95,OP1F_SHOWN_UP|OP1F_SHOWN_OFF);draw("preview-notice-host.svg",43023,false);
+    assert(notice_texts==1&&!strcmp(notice_message,"FX OFF"));
+    wf_shown(95,0);wf_frame(&hidden);
+    wf_shown(95,OP1F_SHOWN_UP);draw("preview-notice-reopen.svg",43024,false);assert(!notice_texts);
+    // Opening an already bypassed page must not falsely report a new toggle.
+    wf_shown(95,0);wf_frame(&hidden);
+    wf_shown(95,OP1F_SHOWN_UP|OP1F_SHOWN_OFF);draw("preview-notice-open-off.svg",43025,false);assert(!notice_texts);
+    // Unsigned clock arithmetic preserves duration across timer wrap.
+    update_fx_notice(95,OP1F_SHOWN_UP,0xfffffff0u);assert(fx_notice.active);
+    update_fx_notice(95,OP1F_SHOWN_UP,0x00000020u);assert(fx_notice.active);
+    update_fx_notice(95,OP1F_SHOWN_UP,0x000003d8u);assert(!fx_notice.active);
+    puts("PASS: bypass notices, rapid toggles, expiry, native cover, wagon isolation and clock wrap");
+    puts("PASS: new physical middle-knob order, asymmetric labels, preserved v17 Shift words");
     puts("PASS: hosted settings load offscreen, independent wagons, native recall, slot reuse, retry and page continuity");
     puts("PASS: legacy level-10 label/shift logic, flutter rate, independent stereo, modulation amount, hosted settings, extreme DSP and channel isolation");
 }

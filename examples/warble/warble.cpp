@@ -33,6 +33,9 @@ static Scope scope;
 // Shift settings use one aligned 32-bit word per effect place.
 // All four 7-bit values are published together from the display thread.
 // The top bit distinguishes a stored word from untouched BSS.
+// Saved Shift field order stays WOW RATE, SURGE, FLUT RATE, STEREO.
+// v18 swaps the middle physical encoders without changing serialized words.
+static inline unsigned shift_field(unsigned knob){return knob==1?2:knob==2?1:knob;}
 static const int EXTRA_LOW[4]={1,0,1,0}, EXTRA_HIGH[4]={60,100,40,100};
 static volatile u32 place_extra[128];
 static const u32 DEFAULT_EXTRA=0x80000000u|20u|(50u<<7)|(30u<<14)|(50u<<21);
@@ -355,8 +358,8 @@ extern "C" void wf_process(const Op1fEffectBlock* b) OP1F_NAMED("wf_process");
 extern "C" void wf_process(const Op1fEffectBlock* b){
     if(!b || b->bytes<44 || !b->state || !b->values || !b->on || !b->left || !b->right || !b->frames)return;
     State& s=*(State*)b->state;
-    int depth=clamp(b->values[0],0,300), drift=clamp(b->values[1],0,100);
-    int flutter=clamp(b->values[2],0,100), mix_value=clamp(b->values[3],0,100);
+    int depth=clamp(b->values[0],0,300), drift=clamp(b->values[2],0,100);
+    int flutter=clamp(b->values[1],0,100), mix_value=clamp(b->values[3],0,100);
     u32 settings=extra_word(b->place);
     u32 controls=(u32)depth|((u32)drift<<9)|((u32)flutter<<16)|((u32)mix_value<<23);
     Coefficients& coeff=s.target;
@@ -506,7 +509,8 @@ extern "C" int wf_input(const Op1fInput* in){
     steps=clamp(steps,-32,32);
     unsigned was=op1f_mask();
     if(pending_place!=shown_where){for(unsigned i=0;i<4;++i)pending[i]=0;pending_place=shown_where;}
-    pending[in->key]=clamp(pending[in->key]+steps,-128,128);
+    unsigned field=shift_field(in->key);
+    pending[field]=clamp(pending[field]+steps,-128,128);
     op1f_unmask(was);
     return 1;
 }
@@ -617,7 +621,12 @@ static inline int visual_height(int total,int drift,int flutter,u32 shape){
     int separated=clamp(slow+fast,-82,82);
     return clamp((base*(256-emphasis)+separated*emphasis)>>8,-82,82);
 }
-static void graph(void* c,u32 count,const volatile int* data,const volatile int* flutter_data,unsigned color){
+// The native SVG renders before the frame's scope. Keep the trace outside
+// the notice rectangle, including a two-pixel margin for line width.
+static bool crosses_notice(int x0,int y0,int x1,int y1){
+    return x1>=154&&x0<=326&&(y0>=87||y1>=87)&&(y0<=137||y1<=137);
+}
+static void graph(void* c,u32 count,const volatile int* data,const volatile int* flutter_data,unsigned color,bool mask_notice){
     const int x=6,w=468,mid=137;
     u32 available=count<(u32)VIEW?count:(u32)VIEW;
     int px=0,py=0;
@@ -625,13 +634,66 @@ static void graph(void* c,u32 count,const volatile int* data,const volatile int*
         u32 index=(count-available+i)&(HISTORY-1);
         int xx=x+(int)(((VIEW-available+i)*(u32)w)>>8);
         int yy=mid-visual_height(data[index],scope.drift[index],flutter_data[index],scope.shape[index]);
-        if(i)op1f_paint_line(c,px,py,xx,yy,2,color);
+        if(i&&(!mask_notice||!crosses_notice(px,py,xx,yy)))op1f_paint_line(c,px,py,xx,yy,2,color);
         px=xx;py=yy;
     }
+}
+// The firmware owns the toggle. Its effect stand-in reports the real bypass
+// state but may not draw a stock bypass popup; show our own short notice.
+// This is display-thread state only; no DSP or input changes.
+struct FxNotice {
+    unsigned place, began;
+    bool up, off, active;
+};
+static FxNotice fx_notice;
+static const unsigned FX_NOTICE_MS=1000;
+static void update_fx_notice(unsigned place,unsigned how,unsigned ms){
+    bool up=(how&OP1F_SHOWN_UP)!=0,off=(how&OP1F_SHOWN_OFF)!=0;
+    if(!up||!fx_notice.up||place!=fx_notice.place){
+        fx_notice.active=false;
+    }else if(off!=fx_notice.off){
+        fx_notice.began=ms;
+        fx_notice.active=true;
+    }
+    fx_notice.place=place;fx_notice.up=up;fx_notice.off=off;
+    if(fx_notice.active&&ms-fx_notice.began>=FX_NOTICE_MS)fx_notice.active=false;
+}
+// Convert the SVG placeholder to the OP-1 Field's native text, as for
+// the parameter values. The parent group hides both box and text.
+static void* fx_notice_group;
+static bool fx_notice_visible;
+static unsigned fx_notice_label; // 0 not initialized, 1 on, 2 off
+static void init_notice_document(){
+    if(!document||fx_notice_group)return;
+    fx_notice_group=op1f_node(document,"fx_notice");
+    if(fx_notice_group){
+        if(op1f_text_set(document,"fx_status","FX OFF",150,OP1F_CENTRE))fx_notice_label=2;
+        op1f_show(fx_notice_group,0); // before registering the stand-in
+    }
+}
+static bool sync_notice_document(bool wanted){
+    // The frame canvas may still contain the previously rendered state.
+    // Reserve space on the transition frame as well to avoid overpainting.
+    bool mask=fx_notice_visible;
+    if(!fx_notice_group)return false;
+    if(wanted){
+        unsigned label=fx_notice.off?2u:1u;
+        if(fx_notice_label!=label){
+            if(op1f_text_set(document,"fx_status",fx_notice.off?"FX OFF":"FX ON",150,OP1F_CENTRE))
+                fx_notice_label=label;
+            else wanted=false; // never show a stale/wrong message
+        }
+    }
+    if(wanted!=fx_notice_visible){
+        op1f_show(fx_notice_group,wanted?1:0);
+        fx_notice_visible=wanted;
+    }
+    return mask||fx_notice_visible;
 }
 extern "C" void wf_frame(const Op1fFrame* now) OP1F_NAMED("wf_frame");
 extern "C" void wf_frame(const Op1fFrame* now){
     if(!now||now->bytes<40)return;
+    update_fx_notice(shown_where,shown_how,now->ms);
     // Loads and retries run even when WARBLE's own page is not visible.
     const unsigned current_place=shown_where;
     if((shown_how&OP1F_SHOWN_UP)&&current_place<96&&!place_extra[current_place]){
@@ -643,8 +705,11 @@ extern "C" void wf_frame(const Op1fFrame* now){
         else if(keep_pending[p]==KEEP_SAVE)write_extra(p);
     }
     if(!document)document=op1f_picture(&op1f_card_warble,"warble.svg");
+    init_notice_document();
     if(document&&!stood)stood=op1f_page_stand_in(&op1f_card_warble,0,document)!=0;
-    if(now->page!=&op1f_card_warble||!now->canvas||!(shown_how&OP1F_SHOWN_UP)||!stood)return;
+    bool own_page=now->page==&op1f_card_warble&&(shown_how&OP1F_SHOWN_UP)&&stood;
+    bool mask_notice=sync_notice_document(own_page&&now->canvas&&fx_notice.active&&!(shown_how&OP1F_SHOWN_COVERED)&&!now->popup);
+    if(!own_page||!now->canvas)return;
     void* c=now->canvas;
     unsigned was=op1f_mask(),place=shown_where;int delta[4];
     bool loading=place<96&&keep_pending[place]==KEEP_LOAD;
@@ -662,8 +727,8 @@ extern "C" void wf_frame(const Op1fFrame* now){
         unsigned where,which;
         if(keep_address(place,where,which)){keep_pending[place]=KEEP_SAVE;write_extra(place);}
     }
-    const char* labels[4]={"wow","drift","flutter","mix"};
-    const char* shiftlabels[4]={"wow rate","surge","flut rate","stereo"};
+    const char* labels[4]={"wow","flutter","drift","mix"};
+    const char* shiftlabels[4]={"wow rate","flut rate","surge","stereo"};
     const char* lids[4]={"l0","l1","l2","l3"},*vids[4]={"v0","v1","v2","v3"};
     bool shift=now->shift!=0;char buf[16];
     static u32 text_gen;
@@ -679,7 +744,7 @@ extern "C" void wf_frame(const Op1fFrame* now){
         int value=0;const char* txt="-";
         int ok=0;
         if(shift){
-            value=get_extra(place,i);
+            value=get_extra(place,shift_field(i));
         }else ok=op1f_param_heard(&op1f_card_warble,0,place,i,&value);
         unsigned bit=1u<<i;
         if(!(label_valid&bit)&&op1f_text_set(document,lids[i],shift?shiftlabels[i]:labels[i],110,OP1F_CENTRE))
@@ -690,7 +755,7 @@ extern "C" void wf_frame(const Op1fFrame* now){
         if((value_valid&bit)&&last_values[i]==key)continue;
         if(ok==0){
             if(shift&&i==0)decimal(buf,clamp(value,1,60)," HZ");
-            else if(shift&&i==2)integer(buf,clamp(value,1,40)," HZ");
+            else if(shift&&i==1)integer(buf,clamp(value,1,40)," HZ");
             else if(!shift&&i==0)integer(buf,(int)divide((u32)clamp(value,0,300)+1u,3u),"%");
             else integer(buf,clamp(value,0,100),"%");
             txt=buf;
@@ -704,5 +769,5 @@ extern "C" void wf_frame(const Op1fFrame* now){
     u32 blocks=scope.blocks,gen=scope.generation;
     if(blocks!=prev_blocks||gen!=prev_gen){changed_ms=now->ms;prev_blocks=blocks;prev_gen=gen;}
     bool live=!off && gen==generation && scope.place==shown_where && blocks && now->ms-changed_ms<250;
-    if(live){u32 count=scope.count;if(scope.stereo)graph(c,count,scope.right,scope.flutter_right,RIGHT_TRACE);graph(c,count,scope.pitch,scope.flutter,TRACE);}
+    if(live){u32 count=scope.count;if(scope.stereo)graph(c,count,scope.right,scope.flutter_right,RIGHT_TRACE,mask_notice);graph(c,count,scope.pitch,scope.flutter,TRACE,mask_notice);}
 }
