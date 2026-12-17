@@ -1,0 +1,13 @@
+{
+  "changes": [
+    {
+      "version": 17,
+      "date": "2026-12-16",
+      "items": [
+        "First public release of WARBLE: cassette-style stereo pitch modulation with a live scope.",
+        "Shift settings are recalled per sound and per hosted wagon.",
+        "Supports hosted effect pages and shifted controls through the open-field wagon API."
+      ]
+    }
+  ]
+}

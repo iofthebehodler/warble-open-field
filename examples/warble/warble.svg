@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="224" viewBox="0 0 480 224">
+<g id="background"><path fill="#000000" d="M0,0H480V224H0z"/></g>
+<g id="l0"><path fill="none" stroke="#5890bc" stroke-width="1.2" stroke-linecap="square" d="M60,14V4"/></g>
+<g id="v0"><path fill="none" stroke="#5890bc" stroke-width="2.0" stroke-linecap="square" d="M60,45V25"/></g>
+<g id="l1"><path fill="none" stroke="#be9150" stroke-width="1.2" stroke-linecap="square" d="M180,14V4"/></g>
+<g id="v1"><path fill="none" stroke="#be9150" stroke-width="2.0" stroke-linecap="square" d="M180,45V25"/></g>
+<g id="l2"><path fill="none" stroke="#a2a4a6" stroke-width="1.2" stroke-linecap="square" d="M300,14V4"/></g>
+<g id="v2"><path fill="none" stroke="#a2a4a6" stroke-width="2.0" stroke-linecap="square" d="M300,45V25"/></g>
+<g id="l3"><path fill="none" stroke="#d14d43" stroke-width="1.2" stroke-linecap="square" d="M420,14V4"/></g>
+<g id="v3"><path fill="none" stroke="#d14d43" stroke-width="2.0" stroke-linecap="square" d="M420,45V25"/></g>
+</svg>
