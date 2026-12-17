@@ -4,8 +4,16 @@ Cassette-style pitch modulation for the Teenage Engineering OP-1 Field running [
 
 **[Download warble.pack (v20, current build)](https://github.com/iofthebehodler/warble-open-field/raw/main/warble.pack)** · [Tagged releases](https://github.com/iofthebehodler/warble-open-field/releases)
 
-![WARBLE with combined wow, flutter and drift](screenshots/warble_A.png)
-![WARBLE with strong drift and minimal flutter](screenshots/warble_C.png)
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/warble_A.png" alt="WARBLE with combined wow, flutter and drift" width="480"></td>
+    <td width="50%"><img src="screenshots/warble_B.png" alt="WARBLE with high flutter depth" width="480"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/warble_C.png" alt="WARBLE with strong drift and minimal flutter" width="480"></td>
+    <td width="50%"><img src="screenshots/warble_D.png" alt="WARBLE with irregular pitch motion" width="480"></td>
+  </tr>
+</table>
 
 WARBLE recreates the unstable pitch character of imperfect tape playback. Slow wow, independent drift, fast flutter and randomized surge work together to produce anything from subtle movement to pronounced vaporwave-style pitch bending. The blue and grey traces show the left and right channels' modulation in real time.
 
